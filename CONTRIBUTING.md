@@ -1,36 +1,38 @@
-# Contributing to `whelk.io`
+# Contributing
 
-## Getting Started 
+This is a maintained fork of [`whelk-io/maven-settings-xml-action`](https://github.com/whelk-io/maven-settings-xml-action). Contributions are welcome.
 
-1) Clone the repository to your local system.
+## Getting Started
 
-1) Build and install in your local with npm: `npm i`
+1. Fork the repository
+2. Clone to your local machine
+3. Install dependencies: `npm ci`
+
+## Development
+
+**Lint:** `npm run lint`
+
+**Test:** `npm test`
+
+**Build:** `npm run build`
 
 ## Pull Requests
 
-1) Fork the repository to your personal GitHub account.
+1. Create a feature branch from `main` (e.g. `feature/adding-widget`)
+2. Add unit tests for new code
+3. Run `npm run build` to regenerate `dist/`
+4. Update `README.md` if necessary
+5. Open a pull request against `main`
 
-1) Create a feature branch from `develop`. Example: `feature/adding-widget`
+## Bug Reports
 
-1) Add unit-tests for new code.
+Report bugs via [GitHub Issues](https://github.com/marcelrgberger/maven-settings-xml-action/issues).
 
-1) Update [README.md](readme.md), if necessary.
-
-1) Raise a pull request from your feature branch to `develop`.
-
-## Bug Reporting
-
-Report bugs using Github's [issues](https://github.com/whelk-io/maven-settings-xml-action/issues).
-
-**Write bug reports with detail, background, and sample code**
-
-- A quick summary and/or background
-- Steps to reproduce
-  - Be specific
-  - Give sample code if you can
-- What you expected would happen
-- What actually happens
+Include:
+- Summary and background
+- Steps to reproduce (be specific, include sample code)
+- Expected vs. actual behavior
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under its Apache 2.0 License.
+By contributing, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).

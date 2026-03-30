@@ -1,41 +1,100 @@
 # maven-settings-xml-action
 
-[![CodeFactor](https://www.codefactor.io/repository/github/whelk-io/maven-settings-xml-action/badge)](https://www.codefactor.io/repository/github/whelk-io/maven-settings-xml-action) ![build-test](https://github.com/whelk-io/maven-settings-xml-action/workflows/build-test/badge.svg) [![CodeQL](https://github.com/whelk-io/maven-settings-xml-action/actions/workflows/codeql-analysis.yml/badge.svg?branch=main)](https://github.com/whelk-io/maven-settings-xml-action/actions/workflows/codeql-analysis.yml)
+![build-test](https://github.com/marcelrgberger/maven-settings-xml-action/workflows/build-test/badge.svg) [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-Github Action to create maven settings (`~/.m2/settings.xml`). 
+> **Maintained fork of [`whelk-io/maven-settings-xml-action`](https://github.com/whelk-io/maven-settings-xml-action) with Node 24 runtime support.**
+>
+> The original repository by [Zack Teater / whelk.io](https://github.com/whelk-io) has been **archived** and is no longer maintained. The last upstream release (v22) uses the Node 20 runtime, which GitHub Actions is deprecating. This fork provides a drop-in replacement upgraded to Node 24.
 
-Supports `<servers>`, `<repositories>`, `<pluginRepositories>`, `<pluginGroups>`, `<mirrors>`, `<activeProfiles>`, `<proxies>`, and `<profiles>`.
+---
+
+## What this Action does
+
+This GitHub Action **generates a custom Apache Maven `settings.xml`** file during your CI/CD workflow. Instead of committing a `settings.xml` to your repository (which often contains sensitive credentials) or manually crafting it with shell commands, you declaratively define your Maven configuration as JSON inputs and the action produces a well-formed XML file at the path of your choosing (default: `~/.m2/settings.xml`).
+
+The action supports **all major sections** of the Maven settings specification:
+
+| Section | Description |
+|---------|-------------|
+| **`servers`** | Authentication credentials for repositories and mirrors (username/password, private keys, custom configuration) |
+| **`mirrors`** | Redirect repository requests to mirror URLs (e.g. Nexus, Artifactory) |
+| **`repositories`** | Define custom artifact repositories with release/snapshot policies |
+| **`plugin_repositories`** | Define custom plugin repositories with release/snapshot policies |
+| **`profiles`** | Group repository, property, and plugin configuration under named profiles |
+| **`plugin_groups`** | Short-circuit plugin resolution with custom group IDs |
+| **`active_profiles`** | Activate specific profiles by ID regardless of environment |
+| **`proxies`** | Route Maven HTTP traffic through proxy servers |
+| **`output_file`** | Custom output path for the generated `settings.xml` (default: `~/.m2/settings.xml`) |
+
+### How it works
+
+1. The action loads a base `settings.xml` template
+2. Your JSON inputs are parsed and transformed into XML DOM nodes
+3. The nodes are appended to the appropriate sections of the template
+4. The resulting XML is formatted and written to the specified output path
+
+This means you get a clean, valid `settings.xml` every time without manual XML manipulation.
+
+---
+
+## Migration from upstream
+
+This is a **drop-in replacement**. No input changes, no behavior changes — only the runtime is updated.
+
+```yaml
+# Before (Node 20 deprecation warning):
+- uses: whelk-io/maven-settings-xml-action@v22
+
+# After (Node 24, no warnings):
+- uses: marcelrgberger/maven-settings-xml-action@v23
+```
+
+### What changed in v23
+
+- **Runtime**: `node20` &rarr; `node24` in `action.yml`
+- **Bundler**: Replaced deprecated `@zeit/ncc` with `@vercel/ncc`
+- **Engine constraint**: `engines.node` updated from `16.x` to `>=20`
+- **CI**: Build workflow uses Node 24 via `actions/setup-node@v4`
+- **Tests**: All 20 original tests passing without modification
+
+---
 
 ## Inputs
 
 ### `servers`
 
-**Optional** json array of servers to add to settings.xml.
-* **id** - The ID of the server (not of the user to login as) that matches the id element of the repository/mirror that Maven tries to connect to.
-* **username**, **password** - These elements appear as a pair denoting the login and password required to authenticate to this server.
-* **privateKey**, **passphrase** - Like the previous two elements, this pair specifies a path to a private key (default is `${user.home}/.ssh/id_dsa`) and a `passphrase`, if required. 
-* **filePermissions**, **directoryPermissions** - When a repository file or directory is created on deployment, these are the permissions to use. The legal values of each is a three digit number corresponding to *nix file permissions, e.g. 664, or 775.
-* **configuration** - Any additional custom configuration for server in JSON format.
+**Optional** JSON array of servers to add to settings.xml.
+
+Each server object supports:
+- **`id`** — The ID of the server that matches the `id` element of the repository/mirror Maven connects to.
+- **`username`**, **`password`** — Login credentials for authentication.
+- **`privateKey`**, **`passphrase`** — Path to a private key (default: `${user.home}/.ssh/id_dsa`) and optional passphrase.
+- **`filePermissions`**, **`directoryPermissions`** — Three-digit \*nix permissions for files/directories created on deployment (e.g. `664`, `775`).
+- **`configuration`** — Additional custom server configuration as nested JSON (converted to XML).
 
 Reference: [Maven Settings > Servers](http://maven.apache.org/settings.html#servers)
 
 ### `mirrors`
 
-* **id** - The unique identifier of this mirror. The `id` is used to differentiate between mirror elements and to pick the corresponding credentials from the `<servers>` section when connecting to the mirror.
-* **mirrorOf** - The `id` of the repository that this is a mirror of. For example, to point to a mirror of the Maven central repository (`https://repo.maven.apache.org/maven2/`), set this element to `central`. More advanced mappings like `repo1,repo2` or `*,!inhouse` are also possible. This must not match the mirror `id`.
-* **url** - The base URL of this mirror. The build system will use this URL to connect to a repository rather than the original repository URL.
+**Optional** JSON array of mirrors to add to settings.xml.
+
+- **`id`** — Unique identifier for this mirror. Used to match credentials from the `<servers>` section.
+- **`mirrorOf`** — The `id` of the repository this mirrors. Supports advanced patterns like `repo1,repo2` or `*,!inhouse`.
+- **`url`** — Base URL of the mirror that replaces the original repository URL.
 
 Reference: [Maven Settings > Mirrors](http://maven.apache.org/settings.html#mirrors)
 
 ### `repositories`
-**Optional** json array of repositories to add to settings.xml
-* **id** - The ID of the repository that matches the id element of the server.
-* **name** - Name of the repository.
-* **url** - URL to connect to repository.
-* **releases.enabled** - Enable release policy.
-* **snapshots.enabled** - Enable snapshot policy.
 
-When not `repostories` is empty or null, the Maven Central repository is applied by default:
+**Optional** JSON array of repositories to add to settings.xml.
+
+- **`id`** — Repository ID (matches server `id` for authentication).
+- **`name`** — Human-readable repository name.
+- **`url`** — Repository URL.
+- **`releases.enabled`** — Enable/disable release artifacts (`"true"` / `"false"`).
+- **`snapshots.enabled`** — Enable/disable snapshot artifacts (`"true"` / `"false"`).
+
+When `repositories` is empty or omitted, **Maven Central** is applied as the default:
 
 ```yaml
 repositories: |
@@ -44,12 +103,8 @@ repositories: |
       "id": "central",
       "name": "Maven Central",
       "url": "https://repo1.maven.org/maven2",
-      "releases": {
-        "enabled": "true"
-      },
-      "snapshots": {
-        "enabled": "false"
-      }
+      "releases": { "enabled": "true" },
+      "snapshots": { "enabled": "false" }
     }
   ]
 ```
@@ -57,83 +112,89 @@ repositories: |
 Reference: [Maven Settings > Repositories](http://maven.apache.org/settings.html#repositories)
 
 ### `plugin_repositories`
-**Optional** json array of repositories to add to settings.xml
-* **id** - The ID of the repository that matches the id element of the server.
-* **name** - Name of the repository.
-* **url** - URL to connect to repository.
-* **releases.enabled** - Enable release policy.
-* **snapshots.enabled** - Enable snapshot policy.
+
+**Optional** JSON array of plugin repositories to add to settings.xml.
+
+Same structure as `repositories`, but for Maven plugin resolution.
 
 Reference: [Maven Settings > Plugin Repositories](http://maven.apache.org/settings.html#Plugin_Repositories)
 
 ### `plugin_groups`
-**Optional** json array of plugin groups to add to settings.xml
+
+**Optional** JSON array of plugin group IDs to add to settings.xml.
+
+Allows Maven to search additional group IDs when resolving plugins with incomplete coordinates.
 
 Reference: [Maven Settings > Plugin Groups](http://maven.apache.org/settings.html#Plugin_Groups)
 
 ### `profiles`
-**Optional** json array of profiles to add to settings.xml
 
-The `profile` element in the `settings.xml` is a truncated version of the `pom.xml` `profile` element. It consists of the `activation`, `repositories`, `pluginRepositories` and `properties` elements. The `profile` elements only include these four elements because they concerns themselves with the build system as a whole (which is the role of the `settings.xml` file), not about individual project object model settings.
+**Optional** JSON array of profiles to add to settings.xml.
+
+The `profile` element in `settings.xml` is a truncated version of the POM `profile`. It supports `activation`, `repositories`, `pluginRepositories`, and `properties` — scoped to the build system rather than individual projects.
 
 Reference: [Maven Settings > Profiles](http://maven.apache.org/settings.html#profiles)
 
 ### `active_profiles`
-**Optional** json array of active profiles to add to settings.xml
 
-Set of `activeProfile` elements, which each have a value of a `profile` `id`. Any `profile` `id` defined as an `activeProfile` will be active, regardless of any environment settings. If no matching profile is found nothing will happen. For example, if `env-test` is an `activeProfile`, a profile in a `pom.xml` (or `profile.xml`) with a corresponding `id` will be active. If no such profile is found then execution will continue as normal.
+**Optional** JSON array of profile IDs to activate.
+
+Any `profile` `id` listed here will be active regardless of environment settings. If no matching profile is found, execution continues normally.
 
 Reference: [Maven Settings > Active Profiles](https://maven.apache.org/settings.html#Active_Profiles)
 
 ### `proxies`
 
-**Optional** json array of proxies to add to settings.xml.
-* **id** - The unique identifier for this proxy. This is used to differentiate between proxy elements.
-* **active** - true if this proxy is active. This is useful for declaring a set of proxies, but only one may be active at a time.
-* **protocol, host, port** - The protocol://host:port of the proxy, separated into discrete elements.
-* **username, password** - These elements appear as a pair denoting the login and password required to authenticate to this proxy server.
-* **nonProxyHosts** - This is a list of hosts which should not be proxied. The delimiter of the list is the expected type of the proxy server; the example above is pipe delimited - comma delimited is also common.
+**Optional** JSON array of proxies to add to settings.xml.
 
+- **`id`** — Unique identifier for this proxy.
+- **`active`** — `"true"` if this proxy is active.
+- **`protocol`**, **`host`**, **`port`** — Proxy connection details.
+- **`username`**, **`password`** — Proxy authentication credentials.
+- **`nonProxyHosts`** — Pipe-delimited (`|`) or comma-delimited list of hosts that bypass the proxy.
 
 Reference: [Maven Settings > Proxies](https://maven.apache.org/settings.html#proxies)
 
 ### `output_file`
-**Optional** String path of to generate `settings.xml`. By default, `~/.m2/settings.xml` is used. 
 
-When using a custom `output_file`, for example:
+**Optional** Custom path for the generated `settings.xml`. Default: `~/.m2/settings.xml`.
+
+Supports environment variables (e.g. `$GITHUB_WORKSPACE/custom.xml`).
+
+When using a custom path:
 ```yaml
-- uses: whelk-io/maven-settings-xml-action@v22
+- uses: marcelrgberger/maven-settings-xml-action@v23
   with:
     output_file: foo/custom.xml
 ```
 
-The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/custom.xml`, which can be referenced in maven steps using `mvn --settings foo/custom.xml {goal}`.
+The file is created at `/home/runner/work/{repo}/foo/custom.xml` and can be referenced with `mvn --settings foo/custom.xml {goal}`.
 
 ---
 
 ## Basic Usage
 
-````yaml
-- name: maven-settings-xml-action
-  uses: whelk-io/maven-settings-xml-action@v22
+```yaml
+- name: Generate Maven settings.xml
+  uses: marcelrgberger/maven-settings-xml-action@v23
   with:
     repositories: '[{ "id": "some-repository", "url": "http://some.repository.url" }]'
     plugin_repositories: '[{ "id": "some-plugin-repository", "url": "http://some.plugin.repository.url" }]'
     servers: '[{ "id": "some-server", "username": "some.user", "password": "some.password" }]'
-````
+```
 
-**Output**
+**Output:**
 
-````xml
-<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0" 
-          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+```xml
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
                               http://maven.apache.org/xsd/settings-1.0.0.xsd">
-  
+
     <activeProfiles>
         <activeProfile>github</activeProfile>
     </activeProfiles>
-  
+
     <profiles>
         <profile>
             <id>github</id>
@@ -151,25 +212,25 @@ The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/cu
             </pluginRepositories>
         </profile>
     </profiles>
-  
+
     <servers>
         <server>
-            <id>foo</id>
-            <username>fu</username>
-            <password>bar</password>
+            <id>some-server</id>
+            <username>some.user</username>
+            <password>some.password</password>
         </server>
     </servers>
-  
-</settings>
-````
 
-----
+</settings>
+```
+
+---
 
 ## Full Usage
 
-````yaml
-- name: maven-settings-xml-action
-  uses: whelk-io/maven-settings-xml-action@v22
+```yaml
+- name: Generate Maven settings.xml
+  uses: marcelrgberger/maven-settings-xml-action@v23
   with:
     repositories: >
       [
@@ -195,12 +256,8 @@ The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/cu
           "id": "some-plugin-repository",
           "name": "some-plugin-repository-name",
           "url": "http://some.plugin.repository.url",
-          "releases": {
-            "enabled": "true"
-          },
-          "snapshots": {
-            "enabled": "false"
-          }
+          "releases": { "enabled": "true" },
+          "snapshots": { "enabled": "false" }
         }
       ]
     servers: >
@@ -261,20 +318,20 @@ The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/cu
         "some-profile"
       ]
     output_file: .m2/settings.xml
-````
+```
 
-**Output**
+**Output:**
 
-````xml
-<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0" 
-          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+```xml
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
                               http://maven.apache.org/xsd/settings-1.0.0.xsd">
-  
+
     <activeProfiles>
         <activeProfile>some-profile</activeProfile>
     </activeProfiles>
-  
+
     <profiles>
         <profile>
             <id>github</id>
@@ -319,16 +376,12 @@ The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/cu
             </properties>
         </profile>
     </profiles>
-  
+
     <servers>
         <server>
-            <id>foo</id>
-            <username>fu</username>
-            <password>bar</password>
-            <privateKey>${user.home}/.ssh/id_dsa</privateKey>
-            <passphrase>some_passphrase</passphrase>
-            <filePermissions>664</filePermissions>
-            <directoryPermissions>775</directoryPermissions>
+            <id>some-id</id>
+            <username>${env.USER}</username>
+            <password>${env.PASS}</password>
             <configuration>
                 <httpConfiguration>
                     <all>
@@ -338,7 +391,7 @@ The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/cu
             </configuration>
         </server>
     </servers>
-  
+
     <mirrors>
         <mirror>
             <id>nexus</id>
@@ -346,7 +399,7 @@ The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/cu
             <url>http://redacted/nexus/content/groups/public</url>
         </mirror>
     </mirrors>
-  
+
     <pluginGroups>
         <pluginGroup>some.plugin.group.id</pluginGroup>
         <pluginGroup>some.other.plugin.group.id</pluginGroup>
@@ -364,41 +417,55 @@ The generated `settings.xml` will be created at `/home/runner/work/{repo}/foo/cu
             <nonProxyHosts>noproxy1.example.com|noproxy2.example.com</nonProxyHosts>
         </proxy>
     </proxies>
-  
+
 </settings>
-````
+```
 
-----
+---
 
-## Local Setup
+## Local Development
 
-See [Contributing](CONTRIBUTING.md) for guidelines for forking and contributing to this project.
+**Install dependencies:**
 
-**Install Dependencies**
+```bash
+npm ci
+```
 
-`npm ci`
+**Run linter:**
 
-**Run Linter**
+```bash
+npm run lint
+```
 
-`npm run lint`
+**Run tests:**
 
-**Run Unit-Tests**
+```bash
+npm test
+```
 
-`npm test`
+**Build distribution:**
 
-**Create Distribution**
+```bash
+npm run build
+```
 
-`npm run build`
+### Run actions locally with Act
 
+```bash
+brew install act
+act -s GITHUB_TOKEN={token} -j {step}
+```
 
-## Run Actions Locally
+Example: `act -s GITHUB_TOKEN=ghp_xxxx -j test-basic`
 
-**Install [`Act`](https://github.com/nektos/act)**
+---
 
-`brew install act`
+## Origin and Acknowledgment
 
-**Run Step**
+This project is a fork of [`whelk-io/maven-settings-xml-action`](https://github.com/whelk-io/maven-settings-xml-action), originally created by **Zack Teater** ([whelk.io](http://whelk.io)) with contributions from **Jason Edstrom**. The original repository was archived in 2024 after the v22 release, which upgraded the runtime from Node 16 to Node 20.
 
-`act -s GITHUB_TOKEN={token} -j {step}`
+This fork is maintained by **Marcel R. G. Berger** ([digitalfreedom.co.za](https://digitalfreedom.co.za)) to keep the action compatible with current GitHub Actions runtime requirements.
 
-Example: `act -s GITHUB_TOKEN=lk34j56lk34j5lk34j5dkllsldf -j test-basic`
+## License
+
+[Apache License 2.0](LICENSE)
