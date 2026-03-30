@@ -16,7 +16,7 @@
     "@xmldom/xmldom": "^0.8.10"
   },
   "devDependencies": {
-    "@zeit/ncc": "^0.20.5",
+    "@vercel/ncc": "^0.38.3",
     "eslint": "^7.3.0",
     "eslint-plugin-mocha": "^10.2.0",
     "mocha": "^10.2.0",
@@ -25,12 +25,12 @@
   "scripts": {
     "lint": "eslint ./src/*.js",
     "test": "mocha test/js",
-    "build_index": "ncc build src/index.js -o dist ",
+    "build_index": "npx @vercel/ncc build src/index.js -o dist ",
     "copy_templates": "rm -rf dist/template && mkdir dist/template && cp -a template/. dist/template/",
     "build": "npm run build_index && npm run copy_templates"
   },
   "engines": {
-    "node": "16.x"
+    "node": ">=20"
   },
   "repository": {
     "type": "git",
